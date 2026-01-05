@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Game Hijaiyah - National Competition Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap" rel="stylesheet">
+
+<style>
+  /* --- 1. SETUP DASAR --- */
+  body { 
+    margin: 0; background: #000; display: flex; 
+    justify-content: center; align-items: center; 
+    height: 100vh; width: 100vw; font-family: 'Poppins', sans-serif; 
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+  /* Elemen yang harus bisa diklik */
+  .btn, .btn-mute, .btn-mute svg, .btn-home-level, .btn-home-ingame, .btn-close-info { pointer-events: auto !important; }
+
+  .game-container { 
+    width: 100%; height: 100%; 
+    position: relative; background: #222; overflow: hidden;
+  }
+  
+  .screen { 
+    position: absolute; width: 100%; height: 100%; 
+    display: none; background-size: 100% 100%; 
+    background-position: center; opacity: 0;
+    transition: opacity 0.8s ease; 
+    pointer-events: none; 
+  }
+  .screen.active { display: block; opacity: 1; pointer-events: auto; }
+
+  /* --- 2. ASSETS --- */
+  #menu { background-image: url('awal.png'); } 
+  #levelSelect { background-image: url('pilihan_level.png'); } 
+  #game { background-image: url('halaman_game.png'); }
+  #endScreen { background-image: url('akhir_level.png'); } 
+
+  /* --- 3. ANIMASI --- */
+  @keyframes bounce {
+    0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+    40% {transform: translateY(-20px);}
+    60% {transform: translateY(-10px);}
+  }
+  @keyframes elegant-float {
+    0% { transform: translateY(0) scale(1); filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); }
+    50% { transform: translateY(-8px) scale(1.05); filter: drop-shadow(0 15px 20px rgba(255, 215, 0, 0.6)); }
+    100% { transform: translateY(0) scale(1); filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5)); }
+  }
+  @keyframes shake {
+    0%, 100% {transform: translateX(0);}
+    20%, 60% {transform: translateX(-10px) rotate(-5deg);}
+    40%, 80% {transform: translateX(10px) rotate(5deg);}
+  }
+  .shake { animation: shake 0.5s; background: #ffcdd2 !important; }
+  
+  /* Animasi Bintang Heboh */
+  @keyframes starPopBig {
+    0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+    50% { transform: scale(1.8) rotate(10deg); opacity: 1; color: #fff; } 
+    100% { transform: scale(1) rotate(0deg); color: #ffd700; }
+  }
+
+  .btn { position: absolute; cursor: pointer; z-index: 10; transition: transform 0.2s; }
+  .btn:hover { transform: scale(1.1); filter: brightness(1.2); }
+  .btn:active { transform: scale(0.95); }
+  .btn-elegant { animation: elegant-float 3s ease-in-out infinite; pointer-events: auto; }
+
+  /* --- 4. SPLASH SCREEN --- */
+  @keyframes logoIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  #splash {
+    background: linear-gradient(135deg, #1a1a1a 0%, #3e2723 100%);
+    display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 200;
+  }
+  .splash-content { text-align: center; animation: logoIn 1.5s cubic-bezier(0.68, -0.55, 0.27, 1.55); }
+  .splash-img {
+    width: 200px; height: 200px; border-radius: 50%; border: 5px solid #ffd700; 
+    box-shadow: 0 0 50px rgba(255, 215, 0, 0.5); object-fit: cover; margin-bottom: 20px;
+  }
+  .splash-text { font-family: 'Playfair Display', serif; font-size: 40px; color: #ffd700; margin: 0; text-shadow: 0 2px 10px black; }
+  .splash-sub { font-family: 'Poppins', sans-serif; font-size: 20px; color: #fff; margin-top: 10px; letter-spacing: 2px; }
+
+  /* --- 5. PERINGATAN ROTASI --- */
+  #rotate-warning {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: #000; z-index: 9999; flex-direction: column; justify-content: center; align-items: center; color: white; text-align: center;
+  }
+  .rotate-icon { font-size: 50px; animation: rotatePhone 2s infinite; margin-bottom: 20px; }
+  @keyframes rotatePhone { 0% { transform: rotate(0deg); } 25% { transform: rotate(90deg); } 50% { transform: rotate(90deg); } 100% { transform: rotate(0deg); } }
+  @media screen and (orientation: portrait) { #rotate-warning { display: flex; } }
+
+  /* --- TOMBOL MUTE --- */
+  .btn-mute {
+    position: absolute; top: 20px; right: 20px; width: 60px; height: 60px;
+    background: rgba(255, 255, 255, 0.2); border: 2px solid #ffd700; border-radius: 50%;
+    cursor: pointer; z-index: 100; display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: 0.3s;
+  }
+  .btn-mute:hover { transform: scale(1.1); background: rgba(255,255,255,0.4); }
+  .btn-mute svg { width: 30px; fill: #ffd700; pointer-events: none; }
+
+  /* --- MENU & LEVEL --- */
+  .btn-group-menu { position: absolute; top: 55%; left: 30%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 25px; align-items: center; z-index: 20; }
+  .btn-mulai { width: 220px; position: relative; } 
+  .btn-tentang { width: 160px; position: relative; }
+
+  .btn-home-level { position: absolute; bottom: 30px; left: 30px; width: 80px; z-index: 50; animation: bounce 2.5s infinite; }
+  .level-box { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: auto; height: auto; display: flex; flex-direction: column; gap: 20px; align-items: center; justify-content: center; z-index: 50; }
+  .btn-lvl { width: 140px; height: 140px; cursor: pointer; transition: 0.2s; background-color: rgba(255,255,255,0.1); border-radius: 50%; pointer-events: auto; } 
+  .btn-lvl:hover { transform: scale(1.15); }
+
+  /* --- GAMEPLAY --- */
+  .btn-home-ingame { position: absolute; bottom: 30px; left: 30px; width: 90px; z-index: 50; animation: bounce 2.5s infinite; }
+  #game-area { position: absolute; top: 61%; left: 50%; transform: translate(-50%, -50%); width: 60%; height: 55%; display: grid; gap: 15px; justify-content: center; align-content: center; }
+  .card { 
+    background: linear-gradient(145deg, #fff, #ffe082); border-radius: 15px; box-shadow: 0 6px 0 #8d6e63, 0 10px 10px rgba(0,0,0,0.3);
+    display: flex; justify-content: center; align-items: center; font-family: 'Amiri', serif; font-size: 48px; font-weight: bold; color: #3e2723; text-shadow: 1px 1px 0 #fff;
+    cursor: pointer; position: relative; aspect-ratio: 1/1; transition: transform 0.2s; pointer-events: auto;
+  }
+  .card:hover { transform: translateY(-5px); }
+  .card::after { content: "🌟"; font-size: 40px; filter: drop-shadow(0 0 5px orange); }
+  .card.flipped::after { content: ""; }
+  .card.flipped { background: #fff; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+  .card.matched { background: #a5d6a7; opacity: 0; pointer-events: none; transform: scale(0.5); transition: 0.5s; }
+  .confetti { position: absolute; width: 10px; height: 10px; background: red; animation: fall linear forwards; pointer-events: none; z-index: 999; }
+  @keyframes fall { to { transform: translateY(100vh) rotate(720deg); } }
+
+  /* --- AKHIR LEVEL --- */
+  .end-overlay-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  
+  /* BINTANG */
+  #starContainer {
+    position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%);
+    display: flex; gap: 10px; z-index: 30;
+  }
+  .star { font-size: 100px; color: #444; transition: color 0.5s; margin: 0 5px; } 
+  .star.gold { color: #ffd700; filter: drop-shadow(0 0 20px gold); animation: starPopBig 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+  #displayScore {
+    position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 70px; font-weight: bold; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); z-index: 20; width: 300px; text-align: center;
+  }
+  #displayTime {
+    position: absolute; top: 69%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 35px; font-weight: bold; color: #ffd700; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); z-index: 20; width: 400px; text-align: center;
+  }
+  .end-btn-group { position: absolute; bottom: 20%; width: 100%; display: flex; justify-content: center; gap: 40px; }
+  .btn-nav { width: 120px; pointer-events: auto; }
+
+  /* --- PROFIL --- */
+  #profileScreen { background: #000; display: none; align-items: center; justify-content: center; z-index: 100; }
+  #profileScreen.active { display: flex; }
+  .info-wrapper { width: 100%; height: 100%; background: linear-gradient(135deg, #1c1c1c 0%, #3e2723 100%); display: flex; position: relative; overflow: hidden; }
+  .info-wrapper::before { content: ""; position: absolute; top: -50px; right: -50px; width: 300px; height: 300px; background: radial-gradient(circle, #ffd700 0%, transparent 70%); opacity: 0.2; border-radius: 50%; pointer-events: none; }
+  .info-left { width: 35%; height: 100%; background: rgba(0,0,0,0.3); border-right: 2px solid #ffd700; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; box-shadow: 5px 0 20px rgba(0,0,0,0.5); }
+  .profile-photo { width: 220px; height: 220px; border-radius: 50%; border: 6px solid #ffd700; margin-bottom: 25px; background-image: url('dirman.png'); background-size: cover; background-position: center top; box-shadow: 0 0 30px rgba(255, 215, 0, 0.4); }
+  .dev-name { font-family: 'Playfair Display', serif; font-size: 32px; color: #ffd700; margin-bottom: 5px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); letter-spacing: 1px; }
+  .dev-badge { background: linear-gradient(90deg, #d32f2f, #b71c1c); color: white; padding: 5px 15px; border-radius: 20px; font-weight: 600; font-size: 14px; margin-bottom: 8px; display: inline-block; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+  .dev-role { font-size: 16px; color: #eee; margin-bottom: 30px; font-weight: 300; }
+  .info-right { width: 65%; height: 100%; padding: 50px; overflow-y: auto; color: #fff; }
+  .info-right::-webkit-scrollbar { width: 10px; }
+  .info-right::-webkit-scrollbar-thumb { background: #ffd700; border-radius: 5px; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 36px; color: #ffd700; border-bottom: 1px solid rgba(255, 215, 0, 0.3); padding-bottom: 15px; margin-bottom: 20px; margin-top: 30px; }
+  .info-text ul { padding-left: 20px; }
+  .info-text li { font-size: 18px; color: #ddd; margin-bottom: 12px; line-height: 1.6; }
+  .info-text strong { color: #ffd700; }
+  .btn-close-info { position: absolute; top: 30px; right: 40px; font-size: 24px; color: #000; background: #ffd700; border: none; padding: 10px 20px; border-radius: 30px; cursor: pointer; font-weight: bold; box-shadow: 0 0 15px rgba(255,215,0,0.5); transition: 0.3s; }
+  .btn-close-info:hover { background: #fff; transform: scale(1.1); }
+  .social-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 100%; max-width: 300px; }
+  .social-item { display: flex; align-items: center; gap: 10px; color: #ccc; font-size: 13px; text-decoration: none; }
+  .social-item svg { width: 24px; height: 24px; fill: #ffd700; }
+</style>
+</head>
+<body>
+
+<div id="rotate-warning">
+  <div class="rotate-icon">📱↻</div>
+  <h2>Mohon Putar Perangkat Anda</h2>
+  <p>Game ini dimainkan dalam mode Landscape.</p>
+</div>
+
+<audio id="bgm" loop src="https://github.com/cikgudirman-create/aset-game-huruf-hijaiyah/raw/main/Sakura-Girl-Daisy-chosic.com_.mp3"></audio>
+<audio id="sfxCorrect" src="https://www.myinstants.com/media/sounds/ding-sound-effect_1.mp3"></audio>
+<audio id="sfxWin" src="https://www.myinstants.com/media/sounds/tada_response.mp3"></audio>
+
+<div class="game-container">
+
+  <div class="btn-mute" onclick="toggleAudio()" title="Suara ON/OFF">
+    <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    <svg id="icon-sound-off" style="display:none" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73 4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+  </div>
+
+  <div id="splash" class="screen active">
+    <div class="splash-content">
+      <img src="dirman.png" class="splash-img" alt="Profile">
+      <h1 class="splash-text">KARYA DUTA TEKNOLOGI</h1>
+      <p class="splash-sub">KEMAS SUDIRMAN</p>
+    </div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div class="btn-group-menu">
+        <img src="mulai.png" class="btn btn-mulai btn-elegant" onclick="gotoLevelSelect()" alt="Mulai">
+        <img src="tentang.png" class="btn btn-tentang" onclick="gotoProfile()" alt="Tentang">
+    </div>
+  </div>
+
+  <div id="levelSelect" class="screen">
+    <img src="home.png" class="btn-home-level" onclick="gotoMenu()" alt="Home">
+    <div class="level-box">
+      <img src="l1.png" class="btn-lvl" onclick="startLevel(1)" alt="L1">
+      <img src="l2.png" class="btn-lvl" onclick="startLevel(2)" alt="L2">
+      <img src="l3.png" class="btn-lvl" onclick="startLevel(3)" alt="L3">
+    </div>
+  </div>
+
+  <div id="game" class="screen">
+    <img src="home.png" class="btn-home-ingame" onclick="gotoLevelSelect()" alt="Home">
+    <div id="game-area"></div> 
+  </div>
+
+  <div id="endScreen" class="screen">
+    <div class="end-overlay-container">
+      <div id="starContainer">
+        <div class="star" id="star1">★</div>
+        <div class="star" id="star2">★</div>
+        <div class="star" id="star3">★</div>
+      </div>
+      <div id="displayScore">0</div>
+      <div id="displayTime">0 Menit 0 Detik</div>
+      <div class="end-btn-group" id="endButtonsContainer"></div>
+    </div>
+  </div>
+
+  <div id="profileScreen" class="screen">
+    <div class="info-wrapper">
+      <button class="btn-close-info" onclick="gotoMenu()">KEMBALI</button>
+      <div class="info-left">
+        <div class="profile-photo"></div>
+        <div class="dev-name">Kemas Sudirman</div>
+        <div class="dev-badge">Duta Teknologi Kemendikdasmen</div>
+        <div class="dev-badge" style="background:#1565c0">Guru Pejuang Digital</div>
+        <div class="dev-role">Guru PAI & Budi Pekerti<br>SD Negeri 51 Setiris</div>
+        <div class="social-grid">
+          <div class="social-item"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg> cikgudirman.com</div>
+          <div class="social-item"><svg viewBox="0 0 24 24"><path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.45 2.9h-2.33v7a10 10 0 0 0 8.44-9.9c0-5.53-4.5-10.02-10-10.02z"/></svg> cikgu.dirman</div>
+          <div class="social-item"><svg viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0-3-3z"/></svg> @cikgu_dirman</div>
+          <div class="social-item"><svg viewBox="0 0 24 24"><path d="M19.6 3H4.4C3.1 3 2 4.1 2 5.4v13.2C2 19.9 3.1 21 4.4 21h15.2c1.3 0 2.4-1.1 2.4-2.4V5.4C22 4.1 20.9 3 19.6 3zM10 15V9l6 3-6 3z"/></svg> @Cikgu_Dirman</div>
+        </div>
+      </div>
+      <div class="info-right">
+        <div class="section-title">Tatacara Bermain</div>
+        <div class="info-text">
+          <ul>
+            <li><strong>Pilih Level:</strong> Mulai dari Level 1 (Mudah) hingga Level 3 (Menantang).</li>
+            <li><strong>Dengar & Lihat:</strong> Buka kartu untuk melihat dan mendengar bunyi huruf.</li>
+            <li><strong>Cari Pasangan:</strong> Temukan kartu lain dengan huruf yang sama.</li>
+          </ul>
+        </div>
+        <div class="section-title">Capaian Pembelajaran</div>
+        <div class="info-text">
+          <ul>
+            <li>Mengenal bentuk dan melafalkan bunyi huruf Hijaiyah dengan tepat (Visual & Auditory).</li>
+            <li>Menguatkan daya ingat melalui stimulasi memori visual dan pendengaran.</li>
+            <li>Mengenalkan literasi digital dasar melalui penggunaan media pembelajaran interaktif.</li>
+            <li>Menumbuhkan motivasi dan kecintaan belajar Al-Qur'an yang menyenangkan.</li>
+          </ul>
+        </div>
+        <div class="section-title">Referensi</div>
+        <div class="info-text">
+          <ul>
+            <li>Capaian Pembelajaran PAI dan Budi Pekerti Fase A (Kurikulum Merdeka).</li>
+            <li>Buku Pendidikan Agama Islam dan Budi Pekerti SD Kelas 1.</li>
+            <li>Aset Multimedia: Sound of Text (Arabic AI) & Freepik.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+window.onload = function() {
+  setTimeout(() => {
+    showScreen('menu'); 
+  }, 3000);
+}
+
+const audioMap = {
+  "ا": "alif.mp3", "ب": "ba.mp3", "ت": "ta.mp3", "ث": "tsa.mp3",
+  "ج": "jim.mp3", "ح": "ha.mp3", "خ": "kho.mp3", "د": "dal.mp3",
+  "ذ": "dzal.mp3", "ر": "ro.mp3", "ز": "zai.mp3", "س": "sin.mp3",
+  "ش": "syin.mp3", "ص": "shod.mp3", "ض": "dhod.mp3", "ط": "tho.mp3",
+  "ظ": "zho.mp3", "ع": "ain.mp3", "غ": "ghoin.mp3", "ف": "fa.mp3",
+  "ق": "qof.mp3", "ك": "kaf.mp3", "ل": "lam.mp3", "م": "mim.mp3",
+  "ن": "nun.mp3", "و": "wawu.mp3", "ه": "ha_besar.mp3", "ي": "ya.mp3",
+  "ء": "hamzah.mp3", "لا": "lamalif.mp3", "ة": "tamarbutoh.mp3",
+  "آ": "alif.mp3", "ؤ": "wawu.mp3", "ئ": "ya.mp3", "ٱ": "alif.mp3"
+};
+
+let isMuted = false;
+const bgm = document.getElementById('bgm');
+
+function toggleAudio() {
+  isMuted = !isMuted;
+  const iconOn = document.getElementById('icon-sound-on');
+  const iconOff = document.getElementById('icon-sound-off');
+  if(isMuted) {
+    bgm.pause(); iconOn.style.display = 'none'; iconOff.style.display = 'block';
+  } else {
+    bgm.play().catch(()=>{}); iconOn.style.display = 'block'; iconOff.style.display = 'none';
+  }
+}
+
+function playSound(id) {
+  if(!isMuted) {
+    const sfx = document.getElementById(id);
+    sfx.currentTime = 0; sfx.play().catch(()=>{});
+  }
+}
+
+function playLetterSound(char) {
+  if(!isMuted && audioMap[char]) {
+    const audio = new Audio(audioMap[char]);
+    audio.play().catch(()=>{});
+  }
+}
+
+const levelConfig = {
+  1: { cols: 4, pairsNeeded: 4, pointsPerMatch: 25, pool: ["ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص"] },
+  2: { cols: 5, pairsNeeded: 5, pointsPerMatch: 20, pool: ["ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","و","ه","ي"] },
+  3: { cols: 6, pairsNeeded: 6, pointsPerMatch: 20, pool: ["ء","آ","ؤ","ئ","لا","ة","ٱ","ا","ع","غ","ح","خ","ص","ض","ط"] }
+};
+
+let currentLevel = 1, firstCard = null, lockBoard = false, matchedCount = 0;
+let isGameActive = false;
+let globalScore = 0; let globalTime = 0; let currentLevelTimer = 0; let timerInterval = null;
+
+function showScreen(id) {
+  const activeScreen = document.querySelector('.screen.active');
+  if(activeScreen) {
+    activeScreen.style.opacity = 0;
+    activeScreen.classList.remove('active'); 
+    setTimeout(() => {
+      const next = document.getElementById(id);
+      next.classList.add('active');
+      setTimeout(() => next.style.opacity = 1, 50);
+    }, 500); 
+  } else {
+    const next = document.getElementById(id);
+    next.classList.add('active');
+    setTimeout(() => next.style.opacity = 1, 50);
+  }
+}
+
+function gotoMenu() { 
+  globalScore = 0; globalTime = 0;
+  showScreen('menu'); 
+}
+function gotoLevelSelect() { 
+  showScreen('levelSelect'); 
+  if(!isMuted) bgm.play().catch(()=>{}); 
+}
+function gotoProfile() { showScreen('profileScreen'); }
+
+function startLevel(lvl) {
+  if(lvl === 1) { globalScore = 0; globalTime = 0; }
+  currentLevel = lvl; matchedCount = 0; firstCard = null; lockBoard = false; isGameActive = true; 
+  currentLevelTimer = 0; clearInterval(timerInterval);
+  timerInterval = setInterval(() => { currentLevelTimer++; }, 1000);
+  
+  const config = levelConfig[lvl];
+  let shuffledPool = [...config.pool].sort(() => Math.random() - 0.5);
+  let selectedChars = shuffledPool.slice(0, config.pairsNeeded);
+  let gameDeck = [...selectedChars, ...selectedChars];
+  gameDeck.sort(() => Math.random() - 0.5);
+  
+  const gameArea = document.getElementById('game-area');
+  gameArea.innerHTML = ''; 
+  gameArea.style.gridTemplateColumns = `repeat(${config.cols}, 1fr)`;
+  
+  gameDeck.forEach(char => {
+    const card = document.createElement('div'); card.classList.add('card'); card.dataset.val = char;
+    card.onclick = () => flipCard(card); gameArea.appendChild(card);
+  });
+  showScreen('game');
+}
+
+function flipCard(card) {
+  if (lockBoard || card === firstCard || card.classList.contains('matched') || !isGameActive) return;
+  card.classList.add('flipped'); card.innerText = card.dataset.val;
+  playLetterSound(card.dataset.val);
+
+  if (!firstCard) { firstCard = card; return; }
+  checkForMatch(card);
+}
+
+function checkForMatch(card) {
+  lockBoard = true;
+  const points = levelConfig[currentLevel].pointsPerMatch;
+  
+  if (firstCard.dataset.val === card.dataset.val) {
+    playSound('sfxCorrect');
+    firstCard.classList.add('matched'); card.classList.add('matched');
+    globalScore += points; matchedCount += 2; firstCard = null; lockBoard = false;
+    
+    if (matchedCount === (levelConfig[currentLevel].pairsNeeded * 2)) {
+      if(isGameActive) {
+         isGameActive = false; clearInterval(timerInterval); 
+         globalTime += currentLevelTimer; 
+         createConfetti(); 
+         setTimeout(levelComplete, 1500); 
+      }
+    }
+  } else {
+    firstCard.classList.add('shake'); card.classList.add('shake');
+    setTimeout(() => {
+      firstCard.classList.remove('flipped', 'shake'); 
+      card.classList.remove('flipped', 'shake');
+      firstCard.innerText = ""; card.innerText = ""; firstCard = null; lockBoard = false;
+    }, 800);
+  }
+}
+
+function levelComplete() {
+  playSound('sfxWin');
+  showScreen('endScreen');
+  
+  let menit = Math.floor(globalTime / 60);
+  let detik = globalTime % 60;
+  let timeString = menit + " Menit " + detik + " Detik";
+  if(menit === 0) timeString = detik + " Detik";
+
+  document.getElementById('displayScore').innerText = globalScore;
+  document.getElementById('displayTime').innerText = timeString;
+
+  document.getElementById('star1').classList.remove('gold');
+  document.getElementById('star2').classList.remove('gold');
+  document.getElementById('star3').classList.remove('gold');
+
+  let s1=false, s2=false, s3=false;
+  let t = currentLevelTimer;
+  
+  if(currentLevel === 1) {
+    if(t <= 30) { s1=true; s2=true; s3=true; } else if(t <= 50) { s1=true; s2=true; } else { s1=true; }
+  } else if (currentLevel === 2) {
+    if(t <= 45) { s1=true; s2=true; s3=true; } else if(t <= 70) { s1=true; s2=true; } else { s1=true; }
+  } else {
+    if(t <= 60) { s1=true; s2=true; s3=true; } else if(t <= 90) { s1=true; s2=true; } else { s1=true; }
+  }
+
+  if(s1) setTimeout(() => document.getElementById('star1').classList.add('gold'), 300);
+  if(s2) setTimeout(() => document.getElementById('star2').classList.add('gold'), 800);
+  if(s3) setTimeout(() => document.getElementById('star3').classList.add('gold'), 1300);
+
+  const btnContainer = document.getElementById('endButtonsContainer'); 
+  btnContainer.innerHTML = ''; 
+  
+  if (currentLevel < 3) {
+    const btnHome = document.createElement('img'); btnHome.src = "home.png"; btnHome.className = "btn-nav btn"; btnHome.onclick = gotoLevelSelect;
+    const btnNext = document.createElement('img'); btnNext.src = "level_berikut.png"; btnNext.className = "btn-nav btn btn-next-highlight"; 
+    btnNext.onclick = () => startLevel(currentLevel + 1);
+    btnContainer.appendChild(btnHome); btnContainer.appendChild(btnNext);
+  } else {
+    const btnExit = document.createElement('img'); btnExit.src = "keluar.png"; btnExit.className = "btn-nav btn"; 
+    btnExit.onclick = () => { alert("Terima kasih sudah bermain!"); location.reload(); };
+    const btnReplay = document.createElement('img'); btnReplay.src = "main_lagi.png"; btnReplay.className = "btn-nav btn btn-next-highlight"; 
+    btnReplay.onclick = gotoLevelSelect;
+    btnContainer.appendChild(btnExit); btnContainer.appendChild(btnReplay);
+  }
+}
+
+function createConfetti() {
+  for (let i = 0; i < 50; i++) {
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti';
+    confetti.style.left = Math.random() * 100 + 'vw';
+    confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+    confetti.style.animationDuration = Math.random() * 2 + 1 + 's';
+    document.body.appendChild(confetti);
+    setTimeout(() => confetti.remove(), 3000);
+  }
+}
+</script>
+</body>
+</html>
